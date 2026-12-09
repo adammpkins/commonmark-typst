@@ -71,9 +71,12 @@ final class Escaper
 
     /**
      * The same set as a plain string, for the "nothing unescaped survived"
-     * checks in the tests.
+     * checks in the tests. Dots are deliberately absent from this flat list:
+     * they are only escaped in the shapes where they can start syntax (see
+     * markup()), so a bare dot in the output is legal and must not count as
+     * a survivor.
      */
-    public const MARKUP_SPECIALS = '\\' . '#*_`$<>@[]~=+-/' . '^%."' . "'" . '.';
+    public const MARKUP_SPECIALS = '\\' . '#*_`$<>@[]~=+-/' . '^%"' . "'";
 
     /**
      * Escape text for use as plain markup (outside of any string literal).
@@ -81,20 +84,27 @@ final class Escaper
      * Newlines are left alone on purpose: they are structure, not syntax, and
      * a line that starts with "=", "-", "+" or "digit." would otherwise
      * become a heading or a list.
+     *
+     * Dots get a backslash only where they can actually change the meaning:
+     * right after a digit they may start an enum item ("1."), and next to
+     * another dot they get smartened into an ellipsis glyph ("...").
+     * Everywhere else a dot is inert, so "a.b" stays exactly as written.
+     * This method is for text content only: link targets and image paths
+     * travel inside string literals and must never see these backslashes.
      */
     public function markup(string $text): string
     {
-        $escaped = \preg_replace_callback(
+        $escaped = (string) \preg_replace_callback(
             '/[\\\\#*_`$<>@\[\]~=+\/^%"\'-]/u',
             static fn (array $match): string => self::MARKUP_ESCAPES[$match[0]],
             $text,
         );
 
-        // Every dot gets a backslash. A line that starts with "digit." would
-        // otherwise become an enum item, and a run of three dots would be
-        // smartened into an ellipsis glyph. An escaped dot always renders as
-        // a plain dot, so "a.b.c" and "2.5" come out exactly as written.
-        return (string) \preg_replace('/\./u', '\\.', $escaped);
+        return (string) \preg_replace_callback(
+            '/(?<=\p{N})\.|\.(?=\.)|(?<=\.)\./u',
+            static fn (): string => '\\.',
+            $escaped,
+        );
     }
 
     /**
