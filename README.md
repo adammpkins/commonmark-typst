@@ -124,9 +124,11 @@ Every renderer implements `TypstNodeRendererInterface::render(Node $node, ChildN
 
 ## Escaping
 
-Text can never turn into Typst syntax. In markup mode the escaper backslashes every character that could start syntax (`` \ # * _ ` $ < > @ [ ] ~ = - + / ^ % " ' `` and every dot, since a line starting with a digit and a dot would become an enum item), and inside string literals (the arguments of `#raw`, `#link`, `#image`, ...) only `\` and `"` are special. When in doubt it over-escapes: an extra backslash costs nothing in the rendered output, a missing one turns your paragraph into a heading.
+Text can never turn into Typst syntax. In markup mode the escaper backslashes every character that could start syntax (`` \ # * _ ` $ < > @ [ ] ~ = - + / ^ % " ' `` plus a dot where it could start an enum item or an ellipsis), and inside string literals (the arguments of `#raw`, `#link`, `#image`, ...) only `\` and `"` are special. When in doubt it over-escapes: an extra backslash costs nothing in the rendered output, a missing one turns your paragraph into a heading.
 
 ## What is not supported
+
+- Images are referenced by path, so the files must exist where `typst compile` runs; the converter does not check.
 
 - Raw HTML. Typst has no HTML mode, so raw HTML blocks and inlines are dropped by default. Set `html: 'escape'` if you would rather see the markup as visible text.
 - Front matter is not written into the Typst output. It comes back as data through `RenderedTypst::getFrontMatter()`, ready for you to feed into `#set document(...)` or wherever your pipeline keeps metadata.
