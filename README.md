@@ -4,7 +4,7 @@
 ![Packagist Version](https://img.shields.io/packagist/v/adammpkins/commonmark-typst)
 ![Packagist License](https://img.shields.io/packagist/l/adammpkins/commonmark-typst)
 
-A [league/commonmark](https://commonmark.thephpleague.com/) renderer that turns Markdown into [Typst](https://typst.community/) markup. You bring the Markdown, it brings the typesetting, and we promise no birds were consulted in the making of this renderer.
+A [league/commonmark](https://commonmark.thephpleague.com/) renderer that turns Markdown into [Typst](https://typst.app/) markup. You bring the Markdown, it brings the typesetting, and nobody has to remember how LaTeX spells a non-breaking space.
 
 ## Why
 
