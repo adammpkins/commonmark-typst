@@ -23,8 +23,10 @@ use Symfony\Component\Process\Process;
  * of the way when no binary is around: set TYPST_BIN to the path of a typst
  * executable (0.14.x) to enable them.
  *
- * Every temporary file written here (.typ, .png, .pdf) is removed in
- * tearDown, so a run never leaves litter behind.
+ * Each test compiles inside its own private temp directory: the .typ file,
+ * the 1x1 dot.png it references and the pdf output all live there, and the
+ * whole directory is removed in tearDown, so a run never leaves litter
+ * behind.
  */
 final class TypstCompileTest extends TestCase
 {
@@ -32,6 +34,9 @@ final class TypstCompileTest extends TestCase
     private const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
     private string $bin = '';
+
+    /** The private per-test temp directory, or null before it is created. */
+    private ?string $tempDir = null;
 
     /** @var list<string> */
     private array $tempFiles = [];
@@ -60,6 +65,12 @@ final class TypstCompileTest extends TestCase
         }
 
         $this->tempFiles = [];
+
+        if ($this->tempDir !== null && \is_dir($this->tempDir)) {
+            \rmdir($this->tempDir);
+        }
+
+        $this->tempDir = null;
     }
 
     #[Test]
@@ -111,16 +122,16 @@ MD;
 
         self::assertSame(['title' => 'Feature tour'], $rendered->getFrontMatter());
 
-        $base = $this->tempBase();
-        $typPath = $this->writeTemp($base . '.typ', $rendered->getContent());
-        $this->writePng($base . '.png');
+        $dir = $this->tempDir();
+        $typPath = $this->writeTemp($dir . \DIRECTORY_SEPARATOR . 'document.typ', $rendered->getContent());
+        $this->writePng($dir . \DIRECTORY_SEPARATOR . 'dot.png');
 
-        [$exitCode, $stderr] = $this->compile($typPath, $base . '.pdf');
+        [$exitCode, $stderr] = $this->compile($typPath, $dir . \DIRECTORY_SEPARATOR . 'document.pdf');
 
         self::assertSame(0, $exitCode, 'typst compile failed: ' . $stderr);
         self::assertStringNotContainsStringIgnoringCase('error', $stderr);
-        self::assertFileExists($base . '.pdf');
-        self::assertGreaterThan(0, (int) \filesize($base . '.pdf'));
+        self::assertFileExists($dir . \DIRECTORY_SEPARATOR . 'document.pdf');
+        self::assertGreaterThan(0, (int) \filesize($dir . \DIRECTORY_SEPARATOR . 'document.pdf'));
     }
 
     /**
@@ -181,24 +192,32 @@ MD;
 
         $rendered = (new TypstConverter())->convert($markdown);
 
-        $base = $this->tempBase();
-        $typPath = $this->writeTemp($base . '.typ', $rendered->getContent());
-        $this->writePng($base . '.png');
+        $dir = $this->tempDir();
+        $typPath = $this->writeTemp($dir . \DIRECTORY_SEPARATOR . 'document.typ', $rendered->getContent());
+        $this->writePng($dir . \DIRECTORY_SEPARATOR . 'dot.png');
 
-        [$exitCode, $stderr] = $this->compile($typPath, $base . '.pdf');
+        [$exitCode, $stderr] = $this->compile($typPath, $dir . \DIRECTORY_SEPARATOR . 'document.pdf');
 
         self::assertSame(0, $exitCode, sprintf('typst compile failed for %s: %s', $text, $stderr));
         self::assertStringNotContainsStringIgnoringCase('error', $stderr);
-        self::assertFileExists($base . '.pdf');
+        self::assertFileExists($dir . \DIRECTORY_SEPARATOR . 'document.pdf');
     }
 
     /**
-     * A unique base name under the system temp dir; callers append the
-     * extension. Everything created from it is tracked for cleanup.
+     * A unique private directory under the system temp dir, created on first
+     * use in this test. The .typ file, dot.png and the pdf output all live
+     * inside it, which is what lets #image("dot.png") resolve: Typst looks
+     * for relative paths next to the input file.
      */
-    private function tempBase(): string
+    private function tempDir(): string
     {
-        return \sys_get_temp_dir() . \DIRECTORY_SEPARATOR . 'ctypst-' . \bin2hex(\random_bytes(8));
+        if ($this->tempDir === null) {
+            $dir = \sys_get_temp_dir() . \DIRECTORY_SEPARATOR . 'ctypst-' . \bin2hex(\random_bytes(8));
+            \mkdir($dir, 0777, true);
+            $this->tempDir = $dir;
+        }
+
+        return $this->tempDir;
     }
 
     private function writeTemp(string $path, string $content): string
@@ -215,13 +234,17 @@ MD;
     }
 
     /**
-     * Run "typst compile input output" and return [exit code, stderr].
+     * Run "typst compile" with both the working directory and --root pinned
+     * to the private temp dir, so relative paths in the document (dot.png)
+     * resolve against it no matter where the suite is launched from. Returns
+     * [exit code, stderr].
      *
      * @return array{0: int, 1: string}
      */
     private function compile(string $typPath, string $pdfPath): array
     {
-        $process = new Process([$this->bin, 'compile', $typPath, $pdfPath], null, null, null, 120.0);
+        $dir = $this->tempDir();
+        $process = new Process([$this->bin, 'compile', '--root', $dir, $typPath, $pdfPath], $dir, null, null, 120.0);
         $process->run();
 
         return [$process->getExitCode() ?? -1, $process->getErrorOutput()];

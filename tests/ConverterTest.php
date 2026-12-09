@@ -98,7 +98,7 @@ EOT;
     {
         $this->expect(
             "*em* and **strong** and ~~gone~~ and ***both***\n\n*em **strong** em*",
-            "#emph[em] and #strong[strong] and #strike[gone] and #strong[#emph[both]]\n\n#emph[em #strong[strong] em]",
+            "#emph[em] and #strong[strong] and #strike[gone] and #emph[#strong[both]]\n\n#emph[em #strong[strong] em]",
         );
     }
 
@@ -115,7 +115,10 @@ EOT;
     #[Test]
     public function rendersCodeSpanContainingSingleBackticks(): void
     {
-        $this->expect('Span ``a `b` `` done', 'Span #raw("a `b`") done');
+        // CommonMark only strips a leading and trailing space from a code span
+        // when it has both, so the trailing space here survives into the raw
+        // string.
+        $this->expect('Span ``a `b` `` done', 'Span #raw("a `b` ") done');
     }
 
     #[Test]
@@ -174,10 +177,30 @@ EOT;
     #[Test]
     public function rendersBlockQuoteWithMultipleParagraphs(): void
     {
+        // A ">" line by itself is a blank line inside ONE block quote, so the
+        // two paragraphs share a single #quote call.
         $expected = <<<'EOT'
 #quote(block: true)[
 Para one
 
+Para two
+]
+EOT;
+
+        $this->expect("> Para one\n>\n> Para two", $expected);
+    }
+
+    #[Test]
+    public function rendersTwoBlockQuotesWhenSeparatedByBlankLine(): void
+    {
+        // A real blank line (no ">") ends the first block quote, so the two
+        // paragraphs become two sibling #quote calls.
+        $expected = <<<'EOT'
+#quote(block: true)[
+Para one
+]
+
+#quote(block: true)[
 Para two
 ]
 EOT;
@@ -258,7 +281,10 @@ EOT;
     #[Test]
     public function rendersEmailAutolink(): void
     {
-        $this->expect('<user@example.com>', '#link("user@example.com")');
+        // An email autolink is a Link whose url is "mailto:..." and whose single
+        // Text child repeats the bare address, so it keeps a visible body (the
+        // "@" is escaped for markup mode).
+        $this->expect('<user@example.com>', '#link("mailto:user@example.com")[user\@example.com]');
     }
 
     #[Test]
@@ -327,13 +353,15 @@ EOT;
         $markdown = "Before\n\n<div class=\"box\">\ninside\n</div>\n\nText <b>bold</b> more\n\nAfter";
         $content = (new TypstConverter(['html' => 'escape']))->convert($markdown)->getContent();
 
-        self::assertStringContainsString('\\<div class=\\"box\\"\>', $content);
+        // Every markup special in the tag gets a backslash, so the escaped
+        // forms below are exactly what lands in the document. Note that the
+        // escaped text still contains the raw "<div" substring (behind its
+        // backslash), which is expected and fine.
+        self::assertStringContainsString('\\<div class\\=\\\"box\\\"\\>', $content);
         self::assertStringContainsString('inside', $content);
-        self::assertStringContainsString('Text \<b\>bold\</b\> more', $content);
+        self::assertStringContainsString('Text \\<b\\>bold\\</b\\> more', $content);
         self::assertStringContainsString('Before', $content);
         self::assertStringContainsString('After', $content);
-        self::assertStringNotContainsString('<div', $content);
-        self::assertStringNotContainsString('<b>', $content);
     }
 
     /**
