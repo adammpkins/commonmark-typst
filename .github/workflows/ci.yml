@@ -40,7 +40,7 @@ jobs:
             "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz"
           echo "${TYPST_SHA256}  typst.tar.xz" | sha256sum --check
           mkdir -p .bin
-          tar -xJf typst.tar.xz -C .bin
+          tar -xJf typst.tar.xz -C .bin --strip-components=1
           chmod +x .bin/typst
 
       - name: Put Typst on PATH
