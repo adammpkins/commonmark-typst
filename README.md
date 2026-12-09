@@ -1,2 +1,163 @@
 # commonmark-typst
-A league/commonmark renderer that turns Markdown into Typst markup
+
+![CI](https://github.com/adammpkins/commonmark-typst/actions/workflows/ci.yml/badge.svg)
+![Packagist Version](https://img.shields.io/packagist/v/adammpkins/commonmark-typst)
+![Packagist License](https://img.shields.io/packagist/l/adammpkins/commonmark-typst)
+
+A [league/commonmark](https://commonmark.thephpleague.com/) renderer that turns Markdown into [Typst](https://typst.community/) markup. You bring the Markdown, it brings the typesetting, and we promise no birds were consulted in the making of this renderer.
+
+## Why
+
+There was no PHP Markdown-to-Typst renderer, so this one exists now. It parses Markdown with league/commonmark (CommonMark core plus GFM tables, strikethrough, task lists, autolinks, footnotes and front matter) and walks the resulting AST with its own renderers, emitting Typst that compiles cleanly.
+
+## Install
+
+```bash
+composer require adammpkins/commonmark-typst
+```
+
+Requires PHP 8.3 or newer.
+
+## Quick start
+
+```php
+<?php
+
+use Adammpkins\CommonMarkTypst\TypstConverter;
+
+$converter = new TypstConverter();
+$typst     = $converter->convert($markdown);
+
+file_put_contents('out.typ', $typst->getContent());
+
+// Front matter from the top of the document, or null when there was none.
+$frontMatter = $typst->getFrontMatter();
+```
+
+The two config options this package adds go in the same constructor array; everything league/commonmark understands is passed straight through to its `Environment`:
+
+```php
+<?php
+
+use Adammpkins\CommonMarkTypst\TypstConverter;
+
+$converter = new TypstConverter([
+    'html' => 'escape',   // keep raw HTML as visible text instead of dropping it
+    'raw_typst' => true,  // let ```typst fences pass through verbatim
+]);
+```
+
+## Using the extension with your own Environment
+
+If you already build a league/commonmark `Environment` yourself, register `TypstExtension` alongside the others:
+
+```php
+<?php
+
+use Adammpkins\CommonMarkTypst\TypstExtension;
+use League\CommonMark\Environment\Environment;
+use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
+use League\CommonMark\Parser\MarkdownParser;
+
+$environment = new Environment();
+$extension   = new TypstExtension();
+
+$environment->addExtension(new CommonMarkCoreExtension());
+$environment->addExtension(new GithubFlavoredMarkdownExtension());
+$environment->addExtension($extension);
+
+$parser   = new MarkdownParser($environment);
+$document = $parser->parse($markdown);
+
+// The default renderers, keyed by node class, if you want to walk the AST
+// yourself or register extras.
+$renderers = $extension->getNodeRenderers();
+```
+
+To change how a node renders with `TypstConverter`, swap the renderer for that node class:
+
+```php
+<?php
+
+use Adammpkins\CommonMarkTypst\TypstNodeRendererInterface;
+use League\CommonMark\Extension\CommonMark\Node\Block\Heading;
+use League\CommonMark\Node\Node;
+use League\CommonMark\Renderer\ChildNodeRendererInterface;
+
+final class MyHeadingRenderer implements TypstNodeRendererInterface
+{
+    public function render(Node $node, ChildNodeRendererInterface $children): string
+    {
+        // Your markup here.
+        return '';
+    }
+}
+
+$converter->getRenderer()->setRenderer(Heading::class, new MyHeadingRenderer());
+```
+
+Every renderer implements `TypstNodeRendererInterface::render(Node $node, ChildNodeRendererInterface $children): string`, so a custom one is a small class.
+
+## Node mapping
+
+| Markdown | Typst |
+|---|---|
+| Heading level n | `=` repeated n times, space, content, then a label `<slug>` from the heading text (unique per document: `-1`, `-2` suffixes) |
+| Paragraph | content, blank line after |
+| Emphasis / Strong | `#emph[...]` / `#strong[...]` (function form, so nested and adjacent cases are always safe) |
+| Strikethrough | `#strike[...]` |
+| Inline code | `#raw("...")` with the string escaped |
+| Fenced or indented code | `#raw(block: true, lang: "php", "...")` (no `lang` when none) |
+| Block quote | `#quote(block: true)[...]` |
+| Bullet / ordered list | `#list(...)` / `#enum(start: n, ...)` with each item as a content block `[...]`, nesting works |
+| Task list item | item content prefixed with `☐ ` or `☑ ` |
+| Thematic break | `#line(length: 100%)` |
+| Link | `#link("url")[text]`; a link whose target is `#slug` becomes `#link(<slug>)[text]` |
+| Autolink | `#link("url")` |
+| Image | `#image("src", alt: "alt text")`; empty alt stays `alt: ""` (the caller's accessibility gate decides) |
+| Table (GFM) | `#table(columns: n, align: (left, center, ...), table.header([..], ..), [..], ..)` |
+| Footnote | `#footnote[...]` at the reference point |
+| Soft break / hard break | a space / `#linebreak()` |
+| HTML block or inline | config `html`: `'strip'` (default, drop it) or `'escape'` (render as text) |
+| Fenced code with info `typst` and config `raw_typst: true` | emitted verbatim (default `false`, then it is ordinary code) |
+
+## Escaping
+
+Text can never turn into Typst syntax. In markup mode the escaper backslashes every character that could start syntax (`` \ # * _ ` $ < > @ [ ] ~ = - + / ^ % " ' `` and every dot, since a line starting with a digit and a dot would become an enum item), and inside string literals (the arguments of `#raw`, `#link`, `#image`, ...) only `\` and `"` are special. When in doubt it over-escapes: an extra backslash costs nothing in the rendered output, a missing one turns your paragraph into a heading.
+
+## What is not supported
+
+- Raw HTML. Typst has no HTML mode, so raw HTML blocks and inlines are dropped by default. Set `html: 'escape'` if you would rather see the markup as visible text.
+- Front matter is not written into the Typst output. It comes back as data through `RenderedTypst::getFrontMatter()`, ready for you to feed into `#set document(...)` or wherever your pipeline keeps metadata.
+- Math. Markdown has no standard math syntax here, so `$...$` is just (escaped) text; write Typst math directly if you need it.
+
+## Compiling the output
+
+The converter writes markup, not PDFs. Compile with the Typst CLI:
+
+```bash
+typst compile out.typ out.pdf
+```
+
+If you prefer to stay in PHP, any Typst binding will do: they wrap the same compiler, and the markup this package emits is plain Typst.
+
+## Testing and contributing
+
+Run the test suite and static analysis:
+
+```bash
+composer ci
+```
+
+The compile test looks for a Typst binary in `TYPST_BIN` and skips itself (rather than failing) when the variable is unset:
+
+```bash
+TYPST_BIN=/path/to/typst composer test
+```
+
+Contributions are welcome: open an issue or a pull request against `main`, and add a fixture pair for every new behavior.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
