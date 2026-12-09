@@ -111,7 +111,7 @@ Every renderer implements `TypstNodeRendererInterface::render(Node $node, ChildN
 | Fenced or indented code | `#raw(block: true, lang: "php", "...")` (no `lang` when none) |
 | Block quote | `#quote(block: true)[...]` |
 | Bullet / ordered list | `#list(...)` / `#enum(start: n, ...)` with each item as a content block `[...]`, nesting works |
-| Task list item | item content prefixed with `☐ ` or `☑ ` |
+| Task list item | item content prefixed with `☐` or `☑` |
 | Thematic break | `#line(length: 100%)` |
 | Link | `#link("url")[text]`; a link whose target is `#slug` becomes `#link(<slug>)[text]` |
 | Autolink | `#link("url")` |

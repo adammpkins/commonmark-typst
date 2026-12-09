@@ -26,6 +26,6 @@ final class TaskListItemMarkerRenderer extends AbstractTypstRenderer
     {
         \assert($node instanceof TaskListItemMarker);
 
-        return $node->isChecked() ? '☑ ' : '☐ ';
+        return $node->isChecked() ? '☑' : '☐';
     }
 }
