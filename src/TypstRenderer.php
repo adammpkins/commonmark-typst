@@ -43,6 +43,8 @@ final class TypstRenderer implements ChildNodeRendererInterface
      * to customize output after construction:
      *
      *     $converter->getRenderer()->setRenderer(Heading::class, new MyHeading());
+     *
+     * @param class-string<Node> $nodeClass
      */
     public function setRenderer(string $nodeClass, TypstNodeRendererInterface $renderer): void
     {
@@ -78,7 +80,7 @@ final class TypstRenderer implements ChildNodeRendererInterface
     {
         $class = $node::class;
 
-        while ($class !== false && $class !== null) {
+        while ($class !== false) {
             if (isset($this->renderers[$class])) {
                 return $this->renderers[$class]->render($node, $this);
             }
