@@ -16,29 +16,39 @@ namespace Adammpkins\CommonMarkTypst;
  *
  * Two contexts exist, and they need different treatment:
  *
- * - Markup mode (plain document text): almost every punctuation character can
- *   start a heading, a list, a math expression, a link, a parameter or a
- *   comment, so nearly everything gets a backslash in front of it.
+ * - Markup mode (plain document text): punctuation can start headings, lists,
+ *   math, links, references, raw spans, comments and code expressions, and
+ *   straight quotes get smartened away by the typographer in you. Every one
+ *   of those characters gets a backslash in front of it.
  * - String literals (the "..." arguments of #raw, #link, #image, ...): only
  *   the backslash and the double quote are special, everything else is taken
  *   literally, including newlines (Typst strings may span lines).
  *
- * When in doubt this class over-escapes: an extra backslash costs nothing in
- * the rendered output, a missing one turns your paragraph into a heading.
+ * Every mapping below was verified against Typst 0.14.2 by compiling the
+ * escaped form and reading the text back out with `typst query`. When in
+ * doubt this class over-escapes: an extra backslash costs nothing in the
+ * rendered output, a missing one turns your paragraph into a heading.
  */
 final class Escaper
 {
     /**
      * Every character that can change the meaning of markup mode text, mapped
-     * to its escaped form. The backslash goes first because it is the escape
-     * character itself, and "#" is doubled instead of backslashed, which is
-     * how Typst itself writes it.
+     * to its escaped form. Notes on the odd ones:
+     *
+     * - "#" must be backslashed, not doubled: in Typst 0.14 a bare "#" enters
+     *   code mode and "##" is a hard error, while "\#" is a literal hash.
+     * - "~" is a non-breaking space in markup mode, so it would quietly turn
+     *   "a~b" into "a b" without the backslash.
+     * - "'" and """ are eaten by smart punctuation (they become curly quotes
+     *   or vanish from the text stream); backslashing keeps them straight.
+     * - "^" starts a superscript and "%" is the comment introducer, so both
+     *   stay put as well.
      *
      * @var array<string, string>
      */
     private const MARKUP_ESCAPES = [
         '\\' => '\\\\',
-        '#' => '##',
+        '#' => '\#',
         '*' => '\*',
         '_' => '\_',
         '`' => '\`',
@@ -53,38 +63,38 @@ final class Escaper
         '-' => '\-',
         '+' => '\+',
         '/' => '\/',
-        '(' => '\(',
-        ')' => '\)',
-        '{' => '\{',
-        '}' => '\}',
+        '^' => '\^',
+        '%' => '\%',
         '"' => '\"',
+        "'" => "\'",
     ];
 
     /**
-     * The same set as a character class, for the "nothing unescaped survived"
+     * The same set as a plain string, for the "nothing unescaped survived"
      * checks in the tests.
      */
-    public const MARKUP_SPECIALS = '\\#*_`$<>@[]~=+\/(){}"';
+    public const MARKUP_SPECIALS = '\\' . '#*_`$<>@[]~=+-/' . '^%."' . "'" . '.';
 
     /**
      * Escape text for use as plain markup (outside of any string literal).
      *
      * Newlines are left alone on purpose: they are structure, not syntax, and
-     * smart quotes (or the lack thereof) survive exactly as written.
+     * a line that starts with "=", "-", "+" or "digit." would otherwise
+     * become a heading or a list.
      */
     public function markup(string $text): string
     {
         $escaped = \preg_replace_callback(
-            '/[\\\\#*_`$<>@\[\]~=+\/(){}"]/u',
+            '/[\\\\#*_`$<>@\[\]~=+\/^%"\'-]/u',
             static fn (array $match): string => self::MARKUP_ESCAPES[$match[0]],
             $text,
         );
 
-        // A line that starts with a digit followed by "." is an enum item in
-        // Typst, so "1. Take off" would quietly become a numbered list. A dot
-        // right after a digit is the only place a plain dot can bite, so we
-        // escape exactly those and leave "3.14" looking like "3.14".
-        return (string) \preg_replace('/(?<=\d)\./u', '\\.', $escaped);
+        // Every dot gets a backslash. A line that starts with "digit." would
+        // otherwise become an enum item, and a run of three dots would be
+        // smartened into an ellipsis glyph. An escaped dot always renders as
+        // a plain dot, so "a.b.c" and "2.5" come out exactly as written.
+        return (string) \preg_replace('/\./u', '\\.', $escaped);
     }
 
     /**

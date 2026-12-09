@@ -140,9 +140,10 @@ final class EscaperTest extends TestCase
     {
         $escaped = $this->escaper->markup($hostile);
 
-        // Remove every well formed escape (## or \<char>). Whatever survives
-        // must not contain a single character that could start syntax.
-        $leftover = (string) \preg_replace('/##|\\\\./us', '', $escaped);
+        // Remove every well formed escape (a backslash in front of exactly
+        // one character). Whatever survives must not contain a single
+        // character that could start syntax.
+        $leftover = (string) \preg_replace('/\\\\./us', '', $escaped);
         $pattern = '/[' . \preg_quote(Escaper::MARKUP_SPECIALS, '/') . ']/u';
 
         self::assertSame(
@@ -168,17 +169,32 @@ final class EscaperTest extends TestCase
     public function testExactMarkupEscapes(): void
     {
         self::assertSame('', $this->escaper->markup(''));
-        self::assertSame('##', $this->escaper->markup('#'));
+        self::assertSame('\#', $this->escaper->markup('#'));
         self::assertSame('\\\\', $this->escaper->markup('\\'));
         self::assertSame('\*', $this->escaper->markup('*'));
         self::assertSame('\_', $this->escaper->markup('_'));
+        self::assertSame('\`', $this->escaper->markup('`'));
+        self::assertSame('\$', $this->escaper->markup('$'));
         self::assertSame('\<', $this->escaper->markup('<'));
         self::assertSame('\>', $this->escaper->markup('>'));
         self::assertSame('\@', $this->escaper->markup('@'));
+        self::assertSame('\[', $this->escaper->markup('['));
+        self::assertSame('\]', $this->escaper->markup(']'));
+        self::assertSame('\~', $this->escaper->markup('~'));
+        self::assertSame('\=', $this->escaper->markup('='));
+        self::assertSame('\-', $this->escaper->markup('-'));
+        self::assertSame('\+', $this->escaper->markup('+'));
+        self::assertSame('\/', $this->escaper->markup('/'));
+        self::assertSame('\^', $this->escaper->markup('^'));
+        self::assertSame('\%', $this->escaper->markup('%'));
+        self::assertSame('\"', $this->escaper->markup('"'));
+        self::assertSame("\'", $this->escaper->markup("'"));
         self::assertSame('1\\.', $this->escaper->markup('1.'));
         self::assertSame('a.b', $this->escaper->markup('a.b'));
         self::assertSame('3\\.14', $this->escaper->markup('3.14'));
         self::assertSame("a\nb", $this->escaper->markup("a\nb"));
+        self::assertSame('(paren)', $this->escaper->markup('(paren)'));
+        self::assertSame('{brace}', $this->escaper->markup('{brace}'));
         self::assertSame('x', $this->escaper->markup('x'));
     }
 
@@ -194,14 +210,14 @@ final class EscaperTest extends TestCase
 
     /**
      * The inverse of Escaper::markup(), used to prove round trips. Valid
-     * because the escaper only ever emits maximal escape units: ## for "#"
-     * and a backslash in front of exactly one other character.
+     * because the escaper only ever emits maximal escape units: a backslash
+     * in front of exactly one other character.
      */
     private static function unescapeMarkup(string $s): string
     {
         return (string) \preg_replace_callback(
-            '/##|\\\\(.)/us',
-            static fn (array $match): string => $match[0] === '##' ? '#' : $match[1],
+            '/\\\\(.)/us',
+            static fn (array $match): string => $match[1],
             $s,
         );
     }
