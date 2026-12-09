@@ -13,6 +13,7 @@ namespace Adammpkins\CommonMarkTypst\Renderer;
 
 use Adammpkins\CommonMarkTypst\Escaper;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
+use League\CommonMark\Node\Block\Document;
 use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
@@ -27,7 +28,8 @@ use League\CommonMark\Renderer\ChildNodeRendererInterface;
  *
  * - [text](https://x.example)  ->  #link("https://x.example")[text]
  * - <https://x.example>        ->  #link("https://x.example")
- * - [section](#intro)          ->  #link(<intro>)[section]
+ * - [section](#intro)          ->  #link(<intro>)[section]   (heading exists)
+ * - [gone](#nope)              ->  #link("#nope")[gone]      (no such heading)
  */
 final class LinkRenderer extends AbstractTypstRenderer
 {
@@ -43,9 +45,17 @@ final class LinkRenderer extends AbstractTypstRenderer
 
         // A target that points at a heading slug becomes a label reference,
         // which is how Typst cross references work. "#" by itself is not a
-        // label, so it stays an (odd but harmless) URL.
+        // label, so it stays an (odd but harmless) URL. A slug no heading
+        // owns stays a URL too: Typst refuses to compile a reference to a
+        // label that does not exist.
         if (\str_starts_with($url, '#') && \strlen($url) > 1) {
-            $target = '<' . \substr($url, 1) . '>';
+            $slug = \substr($url, 1);
+
+            if (\array_key_exists($slug, $this->documentLabels($node))) {
+                $target = '<' . $slug . '>';
+            } else {
+                $target = '"' . $this->escaper->string($url) . '"';
+            }
         } else {
             $target = '"' . $this->escaper->string($url) . '"';
         }
@@ -60,5 +70,31 @@ final class LinkRenderer extends AbstractTypstRenderer
         }
 
         return '#link(' . $target . ')[' . $this->renderInlines($node, $children) . ']';
+    }
+
+    /**
+     * Walk up to the enclosing Document and hand back the set of heading
+     * slugs assigned to it. Empty when the link floats outside a document
+     * (a bare subtree fed to the renderer directly), in which case nothing
+     * counts as a known label.
+     *
+     * @return array<string, bool>
+     */
+    private function documentLabels(Node $node): array
+    {
+        $current = $node->parent();
+
+        while ($current !== null) {
+            if ($current instanceof Document) {
+                /** @var array<string, bool> $labels */
+                $labels = $current->data->get('typst-labels', []);
+
+                return $labels;
+            }
+
+            $current = $current->parent();
+        }
+
+        return [];
     }
 }

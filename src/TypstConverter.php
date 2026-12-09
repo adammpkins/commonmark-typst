@@ -106,7 +106,8 @@ final class TypstConverter
      *
      * - give every heading a unique slug (league's slug normalizer already
      *   hands out "-1", "-2" suffixes per document), stored on the node for
-     *   the heading renderer to turn into a <label>;
+     *   the heading renderer to turn into a <label>, and collect all of them
+     *   on the Document so links can tell real labels from typos;
      * - attach each footnote definition to its references, so the reference
      *   can render #footnote[...] right where the [^id] sits in the text.
      */
@@ -114,6 +115,7 @@ final class TypstConverter
     {
         $normalizer = $this->environment->getSlugNormalizer();
         $footnotes = [];
+        $labels = [];
 
         foreach (new NodeIterator($document) as $node) {
             if ($node instanceof Footnote) {
@@ -127,6 +129,7 @@ final class TypstConverter
 
                 if ($slug !== '') {
                     $node->data->set('typst-slug', $slug);
+                    $labels[$slug] = true;
                 }
             } elseif ($node instanceof FootnoteRef) {
                 $label = $node->getReference()->getLabel();
@@ -136,5 +139,11 @@ final class TypstConverter
                 }
             }
         }
+
+        // The labels this document actually defines, keyed by slug. Typst
+        // refuses to compile a reference to a label that does not exist, so
+        // the link renderer only takes the #link(<slug>) form for slugs in
+        // this set.
+        $document->data->set('typst-labels', $labels);
     }
 }
