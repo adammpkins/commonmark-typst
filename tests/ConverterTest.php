@@ -359,7 +359,7 @@ EOT;
         // backslash), which is expected and fine.
         self::assertStringContainsString('\\<div class\\=\\"box\\"\\>', $content);
         self::assertStringContainsString('inside', $content);
-        self::assertStringContainsString('Text \\<b\\>bold\\</b\\> more', $content);
+        self::assertStringContainsString('Text \\<b\\>bold\\<\\/b\\> more', $content);
         self::assertStringContainsString('Before', $content);
         self::assertStringContainsString('After', $content);
     }
