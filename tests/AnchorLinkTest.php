@@ -30,7 +30,7 @@ final class AnchorLinkTest extends TestCase
 
     public function testExistingHeadingAnchorBecomesALabelReference(): void
     {
-        $content = $this->converter->convert("= Intro\n\nSee [it](#intro).\n")->getContent();
+        $content = $this->converter->convert("# Intro\n\nSee [it](#intro).\n")->getContent();
 
         self::assertStringContainsString('#link(<intro>)[', $content);
         self::assertStringNotContainsString('"#intro"', $content);
@@ -38,7 +38,7 @@ final class AnchorLinkTest extends TestCase
 
     public function testMissingHeadingAnchorStaysAStringUrl(): void
     {
-        $content = $this->converter->convert("= Intro\n\nSee [it](#nope).\n")->getContent();
+        $content = $this->converter->convert("# Intro\n\nSee [it](#nope).\n")->getContent();
 
         self::assertStringContainsString('#link("#nope")[', $content);
         self::assertStringNotContainsString('<nope>', $content);

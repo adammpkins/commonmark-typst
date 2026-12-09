@@ -67,6 +67,12 @@ final class TypstCompileTest extends TestCase
         $this->tempFiles = [];
 
         if ($this->tempDir !== null && \is_dir($this->tempDir)) {
+            foreach (\glob($this->tempDir . \DIRECTORY_SEPARATOR . '*') ?: [] as $leftover) {
+                if (\is_file($leftover)) {
+                    \unlink($leftover);
+                }
+            }
+
             \rmdir($this->tempDir);
         }
 

@@ -357,7 +357,7 @@ EOT;
         // forms below are exactly what lands in the document. Note that the
         // escaped text still contains the raw "<div" substring (behind its
         // backslash), which is expected and fine.
-        self::assertStringContainsString('\\<div class\\=\\\"box\\\"\\>', $content);
+        self::assertStringContainsString('\\<div class\\=\\"box\\"\\>', $content);
         self::assertStringContainsString('inside', $content);
         self::assertStringContainsString('Text \\<b\\>bold\\</b\\> more', $content);
         self::assertStringContainsString('Before', $content);
