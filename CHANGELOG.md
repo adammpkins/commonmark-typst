@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `RenderedTypst::getDroppedHtml()`: in the default `html: 'strip'` mode the result now lists every piece of raw HTML that was dropped from the output, as a `DroppedHtml` value with the kind (`block` or `inline`), a trimmed snippet of the raw tag capped at 200 characters, and the source line when it could be located in the input. The list is in source order, belongs to that one conversion only, and is always empty in `html: 'escape'` mode.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

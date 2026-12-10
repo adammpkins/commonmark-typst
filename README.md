@@ -47,6 +47,24 @@ $converter = new TypstConverter([
 ]);
 ```
 
+## Knowing what was dropped
+
+The default `html: 'strip'` mode removes raw HTML without leaving a trace in the output. The result object keeps a record of what left, so a tool can warn an author "raw HTML on line 12 was removed":
+
+```php
+<?php
+
+$typst = $converter->convert($markdown);
+
+foreach ($typst->getDroppedHtml() as $dropped) {
+    // kind is "block" or "inline", html a trimmed snippet of the raw tag
+    // (capped at 200 characters), line the source line when known.
+    printf('line %s: dropped %s HTML %s', $dropped->line ?? '?', $dropped->kind, $dropped->html);
+}
+```
+
+The list is in source order and belongs to that one conversion only: two `convert()` calls never share entries, and in `html: 'escape'` mode nothing is dropped, so the list is always empty there.
+
 ## Using the extension with your own Environment
 
 If you already build a league/commonmark `Environment` yourself, register `TypstExtension` alongside the others:
@@ -130,7 +148,7 @@ Text can never turn into Typst syntax. In markup mode the escaper backslashes ev
 
 - Images are referenced by path, so the files must exist where `typst compile` runs; the converter does not check.
 
-- Raw HTML. Typst has no HTML mode, so raw HTML blocks and inlines are dropped by default. Set `html: 'escape'` if you would rather see the markup as visible text.
+- Raw HTML. Typst has no HTML mode, so raw HTML blocks and inlines are dropped by default. Set `html: 'escape'` if you would rather see the markup as visible text; in strip mode the result object still records what was dropped (see above).
 - Front matter is not written into the Typst output. It comes back as data through `RenderedTypst::getFrontMatter()`, ready for you to feed into `#set document(...)` or wherever your pipeline keeps metadata.
 - Math. Markdown has no standard math syntax here, so `$...$` is just (escaped) text; write Typst math directly if you need it.
 
