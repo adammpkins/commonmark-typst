@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Adammpkins\CommonMarkTypst\Tests;
 
+use Adammpkins\CommonMarkTypst\DroppedHtml;
 use Adammpkins\CommonMarkTypst\Escaper;
 use Adammpkins\CommonMarkTypst\RenderedTypst;
 use Adammpkins\CommonMarkTypst\TypstConverter;
@@ -362,6 +363,67 @@ EOT;
         self::assertStringContainsString('Text \\<b\\>bold\\<\\/b\\> more', $content);
         self::assertStringContainsString('Before', $content);
         self::assertStringContainsString('After', $content);
+    }
+
+    #[Test]
+    public function reportsDroppedBlockHtmlWithKindSnippetAndLine(): void
+    {
+        $rendered = $this->converter->convert("Before\n\n<div class=\"box\">\ninside\n</div>\n\nAfter");
+        $dropped = $rendered->getDroppedHtml();
+
+        self::assertCount(1, $dropped);
+        self::assertSame(DroppedHtml::KIND_BLOCK, $dropped[0]->kind);
+        self::assertSame("<div class=\"box\">\ninside\n</div>", $dropped[0]->html);
+        self::assertSame(3, $dropped[0]->line);
+    }
+
+    #[Test]
+    public function reportsDroppedInlineHtmlOnItsParagraphLine(): void
+    {
+        // Both tags of "<b>bold</b>" are separate inline nodes, so the drop
+        // list carries one entry per tag, in source order.
+        $rendered = $this->converter->convert("First line\n\nText <b>bold</b> more");
+        $dropped = $rendered->getDroppedHtml();
+
+        self::assertCount(2, $dropped);
+        self::assertSame(DroppedHtml::KIND_INLINE, $dropped[0]->kind);
+        self::assertSame('<b>', $dropped[0]->html);
+        self::assertSame(3, $dropped[0]->line);
+        self::assertSame('</b>', $dropped[1]->html);
+        self::assertSame(3, $dropped[1]->line);
+    }
+
+    #[Test]
+    public function reportsNoDroppedHtmlInEscapeMode(): void
+    {
+        $converter = new TypstConverter(['html' => 'escape']);
+        $rendered = $converter->convert("Text <b>bold</b>\n\n<div class=\"box\">inside</div>");
+
+        self::assertSame([], $rendered->getDroppedHtml());
+    }
+
+    #[Test]
+    public function droppedHtmlDoesNotLeakBetweenConversions(): void
+    {
+        $first = $this->converter->convert("Keep <i>this</i>");
+        $second = $this->converter->convert("Plain text only");
+        $third = $this->converter->convert("Again <em>x</em>");
+
+        self::assertCount(2, $first->getDroppedHtml());
+        self::assertSame([], $second->getDroppedHtml());
+        self::assertCount(2, $third->getDroppedHtml());
+    }
+
+    #[Test]
+    public function capsLongDroppedHtmlAtTwoHundredCharacters(): void
+    {
+        $rendered = $this->converter->convert('<div data-x="' . \str_repeat('a', 300) . '">');
+        $dropped = $rendered->getDroppedHtml();
+
+        self::assertCount(1, $dropped);
+        self::assertSame(201, \mb_strlen($dropped[0]->html));
+        self::assertStringStartsWith('<div data-x="', $dropped[0]->html);
+        self::assertStringEndsWith('…', $dropped[0]->html);
     }
 
     /**
