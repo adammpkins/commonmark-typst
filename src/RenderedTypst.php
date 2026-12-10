@@ -12,8 +12,9 @@ declare(strict_types=1);
 namespace Adammpkins\CommonMarkTypst;
 
 /**
- * The result of a conversion: Typst markup plus any front matter that was
- * found at the top of the Markdown input.
+ * The result of a conversion: Typst markup, any front matter that was found
+ * at the top of the Markdown input, and a record of the raw HTML that was
+ * dropped from the output in html: "strip" mode.
  *
  * The front matter is whatever the front matter extension parsed out of the
  * document. With no YAML parser installed it is the raw text between the
@@ -23,12 +24,14 @@ namespace Adammpkins\CommonMarkTypst;
 final class RenderedTypst
 {
     /**
-     * @param string $content     The rendered Typst markup (never empty; ends with a newline)
-     * @param mixed  $frontMatter Parsed front matter, or null when the input had none
+     * @param string           $content     The rendered Typst markup (never empty; ends with a newline)
+     * @param mixed            $frontMatter Parsed front matter, or null when the input had none
+     * @param list<DroppedHtml> $droppedHtml Raw HTML pieces dropped in html: "strip" mode, in source order
      */
     public function __construct(
         private readonly string $content,
         private readonly mixed $frontMatter = null,
+        private readonly array $droppedHtml = [],
     ) {
     }
 
@@ -48,6 +51,18 @@ final class RenderedTypst
     public function getFrontMatter(): mixed
     {
         return $this->frontMatter;
+    }
+
+    /**
+     * The raw HTML pieces dropped from the output in html: "strip" mode, in
+     * source order. Empty when nothing was dropped, and always empty in
+     * escape mode.
+     *
+     * @return list<DroppedHtml>
+     */
+    public function getDroppedHtml(): array
+    {
+        return $this->droppedHtml;
     }
 
     public function __toString(): string

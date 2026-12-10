@@ -15,6 +15,8 @@ use Adammpkins\CommonMarkTypst\Util\PlainText;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block\Heading;
+use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
+use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Extension\Footnote\FootnoteExtension;
 use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
@@ -74,11 +76,12 @@ final class TypstConverter
     {
         $document = $this->parser->parse($markdown);
         $this->prepareDocument($document);
+        $droppedHtml = $this->collectDroppedHtml($markdown, $document);
 
         $content = (string) \preg_replace('/\s+$/u', '', $this->typstRenderer->renderNode($document));
         $frontMatter = $document->data->get('front_matter', null);
 
-        return new RenderedTypst($content . "\n", $frontMatter);
+        return new RenderedTypst($content . "\n", $frontMatter, $droppedHtml);
     }
 
     /**
@@ -145,5 +148,52 @@ final class TypstConverter
         // the link renderer only takes the #link(<slug>) form for slugs in
         // this set.
         $document->data->set('typst-labels', $labels);
+    }
+
+    /**
+     * The raw HTML this document carries, when the html option strips it
+     * instead of escaping it: one DroppedHtml per block or inline node, in
+     * source order. Always empty in escape mode, since nothing is dropped
+     * there.
+     *
+     * league/commonmark does not record where a node sat in the input, so
+     * the line is worked out by locating the node's literal (verbatim source
+     * text) in the Markdown, each search starting where the previous one
+     * ended. That keeps repeated tags pointing at their own occurrence; a
+     * tag quoted inside a code span earlier in the document is the one case
+     * that can mislead it, and null means the literal was not found at all.
+     *
+     * @return list<DroppedHtml>
+     */
+    private function collectDroppedHtml(string $markdown, Document $document): array
+    {
+        if ((string) $this->environment->getConfiguration()->get('html') !== TypstExtension::HTML_STRIP) {
+            return [];
+        }
+
+        $dropped = [];
+        $offset = 0;
+
+        foreach (new NodeIterator($document) as $node) {
+            if (!$node instanceof HtmlBlock && !$node instanceof HtmlInline) {
+                continue;
+            }
+
+            $literal = $node->getLiteral();
+            $position = \strpos($markdown, $literal, $offset);
+            $line = $position === false ? null : 1 + \substr_count($markdown, "\n", 0, $position);
+
+            if ($position !== false) {
+                $offset = $position + \strlen($literal);
+            }
+
+            $dropped[] = new DroppedHtml(
+                $node instanceof HtmlBlock ? DroppedHtml::KIND_BLOCK : DroppedHtml::KIND_INLINE,
+                $literal,
+                $line,
+            );
+        }
+
+        return $dropped;
     }
 }
