@@ -11,7 +11,11 @@ declare(strict_types=1);
 
 namespace Adammpkins\CommonMarkTypst;
 
+use Adammpkins\CommonMarkTypst\Node\Citation;
+use Adammpkins\CommonMarkTypst\Parser\CitationGroupParser;
+use Adammpkins\CommonMarkTypst\Parser\InTextCitationParser;
 use Adammpkins\CommonMarkTypst\Renderer\BlockQuoteRenderer;
+use Adammpkins\CommonMarkTypst\Renderer\CitationRenderer;
 use Adammpkins\CommonMarkTypst\Renderer\CodeBlockRenderer;
 use Adammpkins\CommonMarkTypst\Renderer\DocumentRenderer;
 use Adammpkins\CommonMarkTypst\Renderer\EmphasisRenderer;
@@ -72,10 +76,12 @@ use Nette\Schema\Expect;
 
 /**
  * The extension that wires every default node renderer into the environment
- * and declares the two config options this package understands:
+ * and declares the three config options this package understands:
  *
  * - html: "strip" (default) drops raw HTML, "escape" keeps it as visible text
  * - raw_typst: true lets a fence tagged `typst` pass through verbatim
+ * - citations: true parses Pandoc-style citations ("[@doe, p. 12]", "@doe")
+ *   into #cite() calls
  *
  * The renderers are also kept in a map that TypstConverter hands to its
  * TypstRenderer, so the same instances serve both the league registry and our
@@ -96,6 +102,7 @@ final class TypstExtension implements ConfigurableExtensionInterface
     {
         $builder->addSchema('html', Expect::anyOf(self::HTML_STRIP, self::HTML_ESCAPE)->default(self::HTML_STRIP));
         $builder->addSchema('raw_typst', Expect::bool(false));
+        $builder->addSchema('citations', Expect::bool(false));
     }
 
     public function register(EnvironmentBuilderInterface $environment): void
@@ -135,6 +142,17 @@ final class TypstExtension implements ConfigurableExtensionInterface
         $this->registerNode($environment, TaskListItemMarker::class, new TaskListItemMarkerRenderer());
         $this->registerNode($environment, FootnoteRef::class, new FootnoteRefRenderer());
         $this->registerNode($environment, FootnoteBackref::class, new FootnoteBackrefRenderer());
+        $this->registerNode($environment, Citation::class, new CitationRenderer($escaper));
+
+        // Citations are opt-in: with them on, a word-initial "@doe" stops
+        // being literal text, and a Typst document that cites needs a
+        // bibliography the caller provides. The group parser has to beat the
+        // core "[" parser (priority 20); the in-text one only ever competes
+        // with parsers that start somewhere else.
+        if ((bool) $config->get('citations')) {
+            $environment->addInlineParser(new CitationGroupParser(), 60);
+            $environment->addInlineParser(new InTextCitationParser(), 45);
+        }
     }
 
     /**

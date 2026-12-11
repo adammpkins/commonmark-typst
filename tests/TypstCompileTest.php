@@ -140,6 +140,39 @@ MD;
         self::assertGreaterThan(0, (int) \filesize($dir . \DIRECTORY_SEPARATOR . 'document.pdf'));
     }
 
+    #[Test]
+    public function compilesEveryCitationShapeAgainstABibliography(): void
+    {
+        $markdown = <<<'MD'
+# Sources
+
+Parenthetical [@knuth1984], with a locator [@knuth1984, p. 12], two at once
+[@knuth1984; @lamport1986], author suppressed [-@lamport1986], and in text
+@lamport1986 [chap. 2] says so, as does @knuth1984. A prefix [see @{weird/key}].
+
+Mail adam@example.edu or type `@knuth1984`; neither is a citation.
+MD;
+
+        $bib = <<<'BIB'
+@book{knuth1984, author = {Knuth, Donald E.}, title = {The TeXbook}, publisher = {Addison-Wesley}, year = {1984}}
+@book{lamport1986, author = {Lamport, Leslie}, title = {LaTeX}, publisher = {Addison-Wesley}, year = {1986}}
+@misc{weird/key, author = {Doe, Jane}, title = {A Weird Key}, year = {2020}}
+BIB;
+
+        $rendered = (new TypstConverter(['citations' => true]))->convert($markdown);
+        $source = $rendered->getContent()
+            . "\n#bibliography(bytes(\"" . \str_replace(['\\', '"'], ['\\\\', '\\"'], $bib) . "\"), style: \"chicago-author-date\")\n";
+
+        $dir = $this->tempDir();
+        $typPath = $this->writeTemp($dir . \DIRECTORY_SEPARATOR . 'document.typ', $source);
+
+        [$exitCode, $stderr] = $this->compile($typPath, $dir . \DIRECTORY_SEPARATOR . 'document.pdf');
+
+        self::assertSame(0, $exitCode, 'typst compile failed: ' . $stderr);
+        self::assertStringNotContainsStringIgnoringCase('error', $stderr);
+        self::assertCount(8, $rendered->getCitedKeys());
+    }
+
     /**
      * Single hostile strings, each kept single line and free of pipes,
      * newlines and "](" so it stays inert markdown in every placement below:

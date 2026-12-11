@@ -34,7 +34,7 @@ file_put_contents('out.typ', $typst->getContent());
 $frontMatter = $typst->getFrontMatter();
 ```
 
-The two config options this package adds go in the same constructor array; everything league/commonmark understands is passed straight through to its `Environment`:
+The three config options this package adds go in the same constructor array; everything league/commonmark understands is passed straight through to its `Environment`:
 
 ```php
 <?php
@@ -44,7 +44,41 @@ use Adammpkins\CommonMarkTypst\TypstConverter;
 $converter = new TypstConverter([
     'html' => 'escape',   // keep raw HTML as visible text instead of dropping it
     'raw_typst' => true,  // let ```typst fences pass through verbatim
+    'citations' => true,  // turn Pandoc-style [@key] citations into #cite() (see below)
 ]);
+```
+
+## Citations
+
+With `'citations' => true`, the citation syntax Pandoc users already type becomes Typst citations:
+
+| Markdown | Typst | Reads (author-date) |
+|---|---|---|
+| `[@doe2020]` | `#cite(<doe2020>);` | (Doe 2020) |
+| `[@doe2020, p. 12]` | `#cite(<doe2020>, supplement: [p. 12]);` | (Doe 2020, p. 12) |
+| `[@doe2020; @roe2021]` | `#cite(<doe2020>);#cite(<roe2021>);` | (Doe 2020; Roe 2021) |
+| `[-@doe2020]` | `#cite(<doe2020>, form: "year");` | (2020) |
+| `@doe2020` | `#cite(<doe2020>, form: "prose");` | Doe (2020) |
+| `@doe2020 [p. 12]` | `#cite(<doe2020>, supplement: [p. 12], form: "prose");` | Doe (2020, p. 12) |
+| `[see @doe2020]` | `see #cite(<doe2020>);` | see (Doe 2020) |
+| `[@{https://example.com/x}]` | `#cite(label("https://example.com/x"));` | keys a `<label>` cannot hold go through `label()` |
+
+Keys follow Pandoc: a letter, digit or underscore, then alphanumerics, underscores and internal punctuation (`:.#$%&-+?<>~/`), so the period in "as @doe2020." stays in the sentence. Anything else goes in braces.
+
+What stays an `@`: email addresses (`adam@example.edu`; an `@` right after a letter, digit, `.`, `-`, `+` or `_` never starts a citation), code spans, autolinks, `\@doe` (the escape hatch for a literal handle), brackets followed by `(` or `[` (those are links), and a bracket whose label the document defines as a reference link. `[see @a and @b]` names two sources without a `;` between them, so it is not guessed into a locator: both become in-text citations inside ordinary brackets. Prefixes and locators are plain text. Typst's `#cite` has no prefix argument, so a prefix prints in front of the citation.
+
+The option is off by default, because it changes what a word-initial `@` means and a document that cites needs a bibliography. Adding the `#bibliography(...)` call (Typst takes a path or `bytes` of a `.bib` or Hayagriva `.yml` file) is up to you, and so is checking the keys: Typst refuses to compile a key its bibliography lacks, and its error points at the generated `.typ`. The result lists every key with the Markdown line it was cited on, so you can say it first:
+
+```php
+<?php
+
+$typst = (new TypstConverter(['citations' => true]))->convert($markdown);
+
+foreach ($typst->getCitedKeys() as $cited) {
+    if (!isset($knownKeys[$cited->key])) {
+        printf("line %s: @%s is not in the bibliography\n", $cited->line ?? '?', $cited->key);
+    }
+}
 ```
 
 ## Knowing what was dropped
@@ -139,6 +173,7 @@ Every renderer implements `TypstNodeRendererInterface::render(Node $node, ChildN
 | Soft break / hard break | a space / `#linebreak()` |
 | HTML block or inline | config `html`: `'strip'` (default, drop it) or `'escape'` (render as text) |
 | Fenced code with info `typst` and config `raw_typst: true` | emitted verbatim (default `false`, then it is ordinary code) |
+| Citation (`[@key]`, `@key`) with config `citations: true` | `#cite(<key>);` and friends, see [Citations](#citations) (default `false`, then `@` is literal text) |
 
 ## Escaping
 

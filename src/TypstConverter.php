@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Adammpkins\CommonMarkTypst;
 
+use Adammpkins\CommonMarkTypst\Node\Citation;
 use Adammpkins\CommonMarkTypst\Util\PlainText;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
@@ -46,7 +47,8 @@ final class TypstConverter
 
     /**
      * @param array<string, mixed> $config See TypstExtension for the options
-     *                                     this package adds (html, raw_typst);
+     *                                     this package adds (html, raw_typst,
+     *                                     citations);
      *                                     everything league/commonmark
      *                                     understands is passed through.
      */
@@ -81,7 +83,7 @@ final class TypstConverter
         $content = (string) \preg_replace('/\s+$/u', '', $this->typstRenderer->renderNode($document));
         $frontMatter = $document->data->get('front_matter', null);
 
-        return new RenderedTypst($content . "\n", $frontMatter, $droppedHtml);
+        return new RenderedTypst($content . "\n", $frontMatter, $droppedHtml, $this->collectCitedKeys($markdown, $document));
     }
 
     /**
@@ -148,6 +150,70 @@ final class TypstConverter
         // the link renderer only takes the #link(<slug>) form for slugs in
         // this set.
         $document->data->set('typst-labels', $labels);
+    }
+
+    /**
+     * Every key the document cites, one entry per citation of it, in source
+     * order (footnote bodies included, where their definitions sit). Empty
+     * unless the citations option is on.
+     *
+     * Most citations know their line from the block they sit in. Table cells
+     * carry no line numbers in league/commonmark, so those citations are
+     * found by searching the Markdown for their source text, starting at the
+     * last citation that was placed, the same way dropped HTML is located.
+     *
+     * @return list<CitedKey>
+     */
+    private function collectCitedKeys(string $markdown, Document $document): array
+    {
+        $cited = [];
+        $offset = 0;
+
+        foreach (new NodeIterator($document) as $node) {
+            if (!$node instanceof Citation) {
+                continue;
+            }
+
+            $line = $node->getLine();
+
+            if ($line !== null) {
+                $offset = \max($offset, self::offsetOfLine($markdown, $line));
+            } elseif ($node->getSource() !== '') {
+                $position = \strpos($markdown, $node->getSource(), $offset);
+
+                if ($position !== false) {
+                    $line = 1 + \substr_count($markdown, "\n", 0, $position);
+                    $offset = $position + \strlen($node->getSource());
+                }
+            }
+
+            foreach ($node->getItems() as $item) {
+                $cited[] = new CitedKey($item->key, $line);
+            }
+        }
+
+        return $cited;
+    }
+
+    /**
+     * Byte offset of the start of a 1-based line (the end of the input when
+     * the line is past it).
+     */
+    private static function offsetOfLine(string $markdown, int $line): int
+    {
+        $offset = 0;
+
+        for ($i = 1; $i < $line; $i++) {
+            $next = \strpos($markdown, "\n", $offset);
+
+            if ($next === false) {
+                return \strlen($markdown);
+            }
+
+            $offset = $next + 1;
+        }
+
+        return $offset;
     }
 
     /**

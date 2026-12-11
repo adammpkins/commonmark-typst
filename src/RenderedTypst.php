@@ -24,14 +24,16 @@ namespace Adammpkins\CommonMarkTypst;
 final class RenderedTypst
 {
     /**
-     * @param string           $content     The rendered Typst markup (never empty; ends with a newline)
-     * @param mixed            $frontMatter Parsed front matter, or null when the input had none
+     * @param string            $content     The rendered Typst markup (never empty; ends with a newline)
+     * @param mixed             $frontMatter Parsed front matter, or null when the input had none
      * @param list<DroppedHtml> $droppedHtml Raw HTML pieces dropped in html: "strip" mode, in source order
+     * @param list<CitedKey>    $citedKeys   Keys the document cites (citations option), in source order
      */
     public function __construct(
         private readonly string $content,
         private readonly mixed $frontMatter = null,
         private readonly array $droppedHtml = [],
+        private readonly array $citedKeys = [],
     ) {
     }
 
@@ -63,6 +65,19 @@ final class RenderedTypst
     public function getDroppedHtml(): array
     {
         return $this->droppedHtml;
+    }
+
+    /**
+     * Every citation key the document uses, one entry per citation, in
+     * source order, so a caller can check them against its bibliography
+     * before Typst does (Typst refuses to compile a key it cannot find).
+     * Always empty unless the citations option is on.
+     *
+     * @return list<CitedKey>
+     */
+    public function getCitedKeys(): array
+    {
+        return $this->citedKeys;
     }
 
     public function __toString(): string
