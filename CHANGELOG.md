@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Config option `citations` (default `false`): Pandoc-style citations become Typst citations. `[@key]`, `[@key, p. 12]`, `[@a; @b]`, `[-@key]` (year only), `[see @key]` (a prefix), a bare `@key` in running text (the prose form) and `@key [p. 12]`. Each key renders as `#cite(<key>);`, or `#cite(label("..."));` when a label literal cannot hold it. Email addresses, code spans, autolinks, `\@`, links and defined reference labels are never read as citations.
+- Config option `citations` (default `false`): Pandoc-style citations become Typst citations. `[@key]`, `[@key, p. 12]`, `[@a; @b]`, `[-@key]` (the year in parentheses, with any locator beside it, since Typst's year form prints neither), `[see @key]` (a prefix), a bare `@key` in running text (the prose form) and `@key [p. 12]`. Each key renders as `#cite(<key>);`, or `#cite(label("..."));` when a label literal cannot hold it. Email addresses, code spans, autolinks, `\@`, links and defined reference labels are never read as citations.
 - `RenderedTypst::getCitedKeys()`: every cited key as a `CitedKey` (key and source line), in source order, so a caller can check the keys against its bibliography before Typst refuses to compile a missing one.
 
 ## [0.2.0] - 2026-12-10

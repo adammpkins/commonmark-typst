@@ -45,7 +45,8 @@ final class CitationTest extends TestCase
                 '[@doe2020, pp. 3-5; @roe2021, sec. 2]',
                 '#cite(<doe2020>, supplement: [pp. 3\-5]);#cite(<roe2021>, supplement: [sec. 2]);',
             ],
-            'author suppressed' => ['Doe says so [-@doe2020].', 'Doe says so #cite(<doe2020>, form: "year");.'],
+            'author suppressed' => ['Doe says so [-@doe2020].', 'Doe says so (#cite(<doe2020>, form: "year");).'],
+            'author suppressed, locator' => ['Doe says so [-@doe2020, p. 3].', 'Doe says so (#cite(<doe2020>, form: "year");, p. 3).'],
             'in text' => ['@doe2020 argues the point.', '#cite(<doe2020>, form: "prose"); argues the point.'],
             'in text with a locator' => [
                 '@doe2020 [p. 33] argues.',

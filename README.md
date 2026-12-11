@@ -57,7 +57,8 @@ With `'citations' => true`, the citation syntax Pandoc users already type become
 | `[@doe2020]` | `#cite(<doe2020>);` | (Doe 2020) |
 | `[@doe2020, p. 12]` | `#cite(<doe2020>, supplement: [p. 12]);` | (Doe 2020, p. 12) |
 | `[@doe2020; @roe2021]` | `#cite(<doe2020>);#cite(<roe2021>);` | (Doe 2020; Roe 2021) |
-| `[-@doe2020]` | `#cite(<doe2020>, form: "year");` | (2020) |
+| `[-@doe2020]` | `(#cite(<doe2020>, form: "year");)` | (2020) |
+| `[-@doe2020, p. 12]` | `(#cite(<doe2020>, form: "year");, p. 12)` | (2020, p. 12); Typst's year form drops a supplement, so the locator is written beside it |
 | `@doe2020` | `#cite(<doe2020>, form: "prose");` | Doe (2020) |
 | `@doe2020 [p. 12]` | `#cite(<doe2020>, supplement: [p. 12], form: "prose");` | Doe (2020, p. 12) |
 | `[see @doe2020]` | `see #cite(<doe2020>);` | see (Doe 2020) |

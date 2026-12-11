@@ -23,7 +23,7 @@ use League\CommonMark\Renderer\ChildNodeRendererInterface;
  *     [@doe]            #cite(<doe>);
  *     [@doe, p. 12]     #cite(<doe>, supplement: [p. 12]);
  *     [@a; @b]          #cite(<a>);#cite(<b>);
- *     [-@doe]           #cite(<doe>, form: "year");
+ *     [-@doe, p. 3]     (#cite(<doe>, form: "year");, p. 3)
  *     @doe              #cite(<doe>, form: "prose");
  *     [see @doe]        see #cite(<doe>);
  *
@@ -73,6 +73,15 @@ final class CitationRenderer extends AbstractTypstRenderer
 
     private function cite(CitationItem $item): string
     {
+        // Typst's year form prints a bare "2020" and ignores a supplement,
+        // where Pandoc's [-@doe, p. 3] reads "(2020, p. 3)": the brackets and
+        // the locator are written around it instead.
+        if ($item->form === CitationItem::FORM_YEAR) {
+            $locator = $item->locator !== '' ? ', ' . $this->escaper->markup($item->locator) : '';
+
+            return '(#cite(' . $this->label($item->key) . ', form: "year");' . $locator . ')';
+        }
+
         $arguments = [$this->label($item->key)];
 
         if ($item->locator !== '') {
