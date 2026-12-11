@@ -45,6 +45,8 @@ final class TypstConverter
 
     private TypstRenderer $typstRenderer;
 
+    private ?HtmlBridge $htmlBridge = null;
+
     /**
      * @param array<string, mixed> $config See TypstExtension for the options
      *                                     this package adds (html, raw_typst,
@@ -69,6 +71,10 @@ final class TypstConverter
 
         $this->parser = new MarkdownParser($this->environment);
         $this->typstRenderer = new TypstRenderer($typstExtension->getNodeRenderers());
+
+        if ((string) $this->environment->getConfiguration()->get('html') === TypstExtension::HTML_CONVERT) {
+            $this->htmlBridge = new HtmlBridge();
+        }
     }
 
     /**
@@ -77,6 +83,7 @@ final class TypstConverter
     public function convert(string $markdown): RenderedTypst
     {
         $document = $this->parser->parse($markdown);
+        $this->htmlBridge?->group($document);
         $this->prepareDocument($document);
         $droppedHtml = $this->collectDroppedHtml($markdown, $document);
 

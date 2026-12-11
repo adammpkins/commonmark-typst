@@ -24,8 +24,10 @@ use Adammpkins\CommonMarkTypst\Renderer\FootnoteContainerRenderer;
 use Adammpkins\CommonMarkTypst\Renderer\FootnoteRefRenderer;
 use Adammpkins\CommonMarkTypst\Renderer\FootnoteRenderer;
 use Adammpkins\CommonMarkTypst\Renderer\HeadingRenderer;
+use Adammpkins\CommonMarkTypst\Node\HtmlWrapper;
 use Adammpkins\CommonMarkTypst\Renderer\HtmlBlockRenderer;
 use Adammpkins\CommonMarkTypst\Renderer\HtmlInlineRenderer;
+use Adammpkins\CommonMarkTypst\Renderer\HtmlWrapperRenderer;
 use Adammpkins\CommonMarkTypst\Renderer\ImageRenderer;
 use Adammpkins\CommonMarkTypst\Renderer\InlineCodeRenderer;
 use Adammpkins\CommonMarkTypst\Renderer\LinkRenderer;
@@ -78,7 +80,8 @@ use Nette\Schema\Expect;
  * The extension that wires every default node renderer into the environment
  * and declares the three config options this package understands:
  *
- * - html: "strip" (default) drops raw HTML, "escape" keeps it as visible text
+ * - html: "strip" (default) drops raw HTML, "escape" keeps it as visible text,
+ *   "convert" turns it into Typst through adammpkins/html-typst
  * - raw_typst: true lets a fence tagged `typst` pass through verbatim
  * - citations: true parses Pandoc-style citations ("[@doe, p. 12]", "@doe")
  *   into #cite() calls
@@ -93,6 +96,8 @@ final class TypstExtension implements ConfigurableExtensionInterface
 
     public const HTML_ESCAPE = 'escape';
 
+    public const HTML_CONVERT = 'convert';
+
     /**
      * @var array<class-string<Node>, TypstNodeRendererInterface>
      */
@@ -100,7 +105,7 @@ final class TypstExtension implements ConfigurableExtensionInterface
 
     public function configureSchema(ConfigurationBuilderInterface $builder): void
     {
-        $builder->addSchema('html', Expect::anyOf(self::HTML_STRIP, self::HTML_ESCAPE)->default(self::HTML_STRIP));
+        $builder->addSchema('html', Expect::anyOf(self::HTML_STRIP, self::HTML_ESCAPE, self::HTML_CONVERT)->default(self::HTML_STRIP));
         $builder->addSchema('raw_typst', Expect::bool(false));
         $builder->addSchema('citations', Expect::bool(false));
     }
@@ -111,6 +116,16 @@ final class TypstExtension implements ConfigurableExtensionInterface
         $htmlMode = (string) $config->get('html');
         $rawTypst = (bool) $config->get('raw_typst');
         $escaper = new Escaper();
+        $bridge = null;
+
+        if ($htmlMode === self::HTML_CONVERT) {
+            if (!HtmlBridge::isAvailable()) {
+                throw new \RuntimeException('The html option "convert" needs adammpkins/html-typst: composer require adammpkins/html-typst');
+            }
+
+            $bridge = new HtmlBridge();
+            $this->registerNode($environment, HtmlWrapper::class, new HtmlWrapperRenderer($bridge));
+        }
 
         // Blocks.
         $this->registerNode($environment, Document::class, new DocumentRenderer());
@@ -122,7 +137,7 @@ final class TypstExtension implements ConfigurableExtensionInterface
         $this->registerNode($environment, FencedCode::class, new CodeBlockRenderer($escaper, $rawTypst));
         $this->registerNode($environment, IndentedCode::class, new CodeBlockRenderer($escaper, $rawTypst));
         $this->registerNode($environment, ThematicBreak::class, new ThematicBreakRenderer());
-        $this->registerNode($environment, HtmlBlock::class, new HtmlBlockRenderer($htmlMode, $escaper));
+        $this->registerNode($environment, HtmlBlock::class, new HtmlBlockRenderer($htmlMode, $escaper, $bridge));
         $this->registerNode($environment, Table::class, new TableRenderer());
         $this->registerNode($environment, TableRow::class, new TableRowRenderer());
         $this->registerNode($environment, TableCell::class, new TableCellRenderer());
@@ -138,7 +153,7 @@ final class TypstExtension implements ConfigurableExtensionInterface
         $this->registerNode($environment, Newline::class, new NewlineRenderer());
         $this->registerNode($environment, Link::class, new LinkRenderer($escaper));
         $this->registerNode($environment, Image::class, new ImageRenderer($escaper));
-        $this->registerNode($environment, HtmlInline::class, new HtmlInlineRenderer($htmlMode, $escaper));
+        $this->registerNode($environment, HtmlInline::class, new HtmlInlineRenderer($htmlMode, $escaper, $bridge));
         $this->registerNode($environment, TaskListItemMarker::class, new TaskListItemMarkerRenderer());
         $this->registerNode($environment, FootnoteRef::class, new FootnoteRefRenderer());
         $this->registerNode($environment, FootnoteBackref::class, new FootnoteBackrefRenderer());
