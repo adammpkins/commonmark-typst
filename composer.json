@@ -23,12 +23,6 @@
     "suggest": {
         "adammpkins/html-typst": "Needed for the html: 'convert' option, which turns raw HTML into Typst (^0.1)"
     },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/adammpkins/html-typst"
-        }
-    ],
     "require-dev": {
         "adammpkins/html-typst": "^0.1",
         "phpstan/phpstan": "^2.1",
