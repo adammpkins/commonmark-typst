@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Config option `html: 'convert'`: raw HTML blocks and inline HTML are rendered as Typst through the optional `adammpkins/html-typst` package (suggested in `composer.json`). Paired inline tags are regrouped so the Markdown between them renders inside the converted element.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

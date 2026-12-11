@@ -20,7 +20,17 @@
         "league/commonmark": "^2.7",
         "symfony/yaml": "^6.4 || ^7.0 || ^8.0"
     },
+    "suggest": {
+        "adammpkins/html-typst": "Needed for the html: 'convert' option, which turns raw HTML into Typst (^0.1)"
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/adammpkins/html-typst"
+        }
+    ],
     "require-dev": {
+        "adammpkins/html-typst": "^0.1",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^11.5 || ^12.0",
         "symfony/process": "^7.0 || ^8.0"

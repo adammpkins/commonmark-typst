@@ -42,11 +42,30 @@ The three config options this package adds go in the same constructor array; eve
 use Adammpkins\CommonMarkTypst\TypstConverter;
 
 $converter = new TypstConverter([
-    'html' => 'escape',   // keep raw HTML as visible text instead of dropping it
+    'html' => 'escape',   // 'strip' (default) drops raw HTML, 'escape' shows it as text, 'convert' turns it into Typst
     'raw_typst' => true,  // let ```typst fences pass through verbatim
     'citations' => true,  // turn Pandoc-style [@key] citations into #cite() (see below)
 ]);
 ```
+
+## Converting raw HTML
+
+With `html` set to `'convert'`, raw HTML is rendered as Typst by [adammpkins/html-typst](https://github.com/adammpkins/html-typst) instead of being dropped or shown as text. The package is optional, so install it yourself:
+
+```bash
+composer require adammpkins/html-typst
+```
+
+```php
+$converter = new TypstConverter(['html' => 'convert']);
+
+$converter->convert('Press <kbd>Ctrl</kbd> and <b>hold *tight*</b>.')->getContent();
+// Press #box(...)[#raw("Ctrl")] and #strong[hold #emph[tight]].
+```
+
+HTML blocks convert as one fragment each. Inline tags arrive from the Markdown parser one tag at a time, so matching open and close tags are regrouped and the Markdown between them renders as usual inside the converted element; an open tag without a close tag wraps the rest of its parent, as in a browser. Tags that never render (`script`, `style`, `iframe`, forms) vanish with their content. In this mode `getDroppedHtml()` stays empty. Without the package installed, `html: 'convert'` throws when the converter is built.
+
+A block of HTML that Markdown splits around a blank line (a `<details>` with Markdown inside) converts piece by piece, so the wrapper tags of such a split do not take effect.
 
 ## Citations
 
@@ -172,7 +191,7 @@ Every renderer implements `TypstNodeRendererInterface::render(Node $node, ChildN
 | Table (GFM) | `#table(columns: n, align: (left, center, ...), table.header([..], ..), [..], ..)` |
 | Footnote | `#footnote[...]` at the reference point |
 | Soft break / hard break | a space / `#linebreak()` |
-| HTML block or inline | config `html`: `'strip'` (default, drop it) or `'escape'` (render as text) |
+| HTML block or inline | config `html`: `'strip'` (default, drop it), `'escape'` (render as text) or `'convert'` (render as Typst through [html-typst](https://github.com/adammpkins/html-typst)) |
 | Fenced code with info `typst` and config `raw_typst: true` | emitted verbatim (default `false`, then it is ordinary code) |
 | Citation (`[@key]`, `@key`) with config `citations: true` | `#cite(<key>);` and friends, see [Citations](#citations) (default `false`, then `@` is literal text) |
 
